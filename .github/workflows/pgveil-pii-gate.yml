@@ -1,0 +1,51 @@
+name: pgveil PII Gate (StrictPIIGuard)
+
+on:
+  pull_request:
+    paths:
+      - "schema.sql"
+      - "masking.yaml"
+      - ".github/workflows/pgveil-pii-gate.yml"
+  workflow_dispatch:
+
+jobs:
+  pii-drift-check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: pgveil_ci_password
+          POSTGRES_DB: app_staging
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Load sample PostgreSQL schema
+        env:
+          PGPASSWORD: pgveil_ci_password
+        run: |
+          psql -h 127.0.0.1 -U postgres -d app_staging -f schema.sql
+
+      - name: Install pgveil CLI
+        run: |
+          curl -fsSL https://pgveil.com/install.sh | sh
+          echo "$HOME/.pgveil/bin" >> "$GITHUB_PATH"
+
+      - name: Validate masking.yaml syntax & StrictPIIGuard
+        env:
+          PGVEIL_HMAC_SECRET: ${{ secrets.PGVEIL_HMAC_SECRET || 'ci-dry-run-ephemeral-secret-32chars' }}
+          SOURCE_DATABASE_URL: postgres://postgres:pgveil_ci_password@127.0.0.1:5432/app_staging
+        run: |
+          pgveil lint --policy ./masking.yaml
+          # Fails closed with exit code 10 if any new PII column is unmapped
+          pgveil sync --policy ./masking.yaml --source "$SOURCE_DATABASE_URL" --dry-run

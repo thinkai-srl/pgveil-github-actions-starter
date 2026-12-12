@@ -1,0 +1,57 @@
+version: "1"
+dialect: postgres
+strict_pii_guard: true
+email_domain: "staging.example.invalid"
+
+crypto:
+  hmac_secret_env: PGVEIL_HMAC_SECRET
+
+subsetting:
+  roots:
+    - table: public.customers
+      sample_percent: 15
+
+tables:
+  public.customers:
+    columns:
+      id:
+        strategy: hmac_uuid
+      email:
+        strategy: hmac_email
+      full_name:
+        strategy: fake_full_name
+      phone:
+        strategy: synthetic_phone
+      iban:
+        strategy: preserve_format_iban
+      created_at:
+        strategy: keep
+
+  public.orders:
+    columns:
+      id:
+        strategy: hmac_uuid
+      customer_id:
+        strategy: hmac_uuid
+      total_cents:
+        strategy: keep
+      currency:
+        strategy: keep
+      shipping_address:
+        strategy: redact_json
+        json_paths:
+          - "$.recipient_name"
+          - "$.street"
+      created_at:
+        strategy: keep
+
+  public.invoices:
+    columns:
+      id:
+        strategy: hmac_uuid
+      order_id:
+        strategy: hmac_uuid
+      billing_email:
+        strategy: hmac_email
+      issued_at:
+        strategy: keep
