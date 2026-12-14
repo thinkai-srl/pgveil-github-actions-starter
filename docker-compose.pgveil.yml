@@ -1,0 +1,34 @@
+# Local Dev / Testcontainers-ready Docker Compose with automatically masked PostgreSQL
+# Run: docker compose -f docker-compose.pgveil.yml up -d
+services:
+  postgres-dev:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dev
+      POSTGRES_PASSWORD: dev_local_password
+      POSTGRES_DB: app_local
+    ports:
+      - "5439:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dev -d app_local"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  pgveil-seed:
+    image: ghcr.io/thinkai-srl/pgveil-cli:1.1.0
+    depends_on:
+      postgres-dev:
+        condition: service_healthy
+    environment:
+      SOURCE_DATABASE_URL: ${SOURCE_DATABASE_URL}
+      TARGET_DATABASE_URL: postgres://dev:dev_local_password@postgres-dev:5432/app_local
+      PGVEIL_HMAC_SECRET: ${PGVEIL_HMAC_SECRET:-local-dev-deterministic-seed-2026}
+    volumes:
+      - ./masking.yaml:/etc/pgveil/masking.yaml:ro
+    command:
+      - "sync"
+      - "--policy"
+      - "/etc/pgveil/masking.yaml"
+      - "--sample-rows=100"
+    restart: "no"
