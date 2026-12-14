@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-masking-policy
+  labels:
+    app.kubernetes.io/name: pgveil-sync
+    app.kubernetes.io/instance: {{ .Release.Name }}
+data:
+  masking.yaml: |
+{{ .Values.maskingYaml | indent 4 }}

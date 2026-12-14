@@ -1,0 +1,16 @@
+apiVersion: v2
+name: pgveil-sync
+description: Official Kubernetes CronJob Helm chart for in-VPC PostgreSQL & SQL Server deterministic masking and FK-preserving subsetting with pgveil.
+type: application
+version: 1.0.0
+appVersion: "1.1.0"
+home: https://pgveil.com
+sources:
+  - https://github.com/thinkai-srl/pgveil-github-actions-starter
+keywords:
+  - pgveil
+  - postgresql
+  - sqlserver
+  - data-masking
+  - gdpr
+  - dora
